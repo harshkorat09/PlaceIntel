@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from google import genai
 from google.genai import types
 
-from app.config import GEMINI_API_KEY, GENERATION_MODEL
+from app.config import GEMINI_API_KEY, GENERATION_FALLBACK_MODEL, GENERATION_MODEL
 
 client = genai.Client(
     api_key=GEMINI_API_KEY,
@@ -18,6 +18,25 @@ class ResolvedQueryContext:
     is_placement_related: bool
     resolved_query: str
     active_company: str | None
+
+
+def _generate_json(prompt: str) -> dict:
+    """Call Gemini for JSON output with fallback to the secondary model."""
+    last_error: Exception | None = None
+    for model in (GENERATION_MODEL, GENERATION_FALLBACK_MODEL):
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.0,
+                    response_mime_type="application/json",
+                ),
+            )
+            return json.loads(response.text)
+        except Exception as exc:
+            last_error = exc
+    raise last_error or RuntimeError("Failed to generate JSON from Gemini.")
 
 
 def resolve_question(question: str, history: list[dict]) -> ResolvedQueryContext:
@@ -55,15 +74,7 @@ Respond strictly in valid JSON format:
 """
 
     try:
-        response = client.models.generate_content(
-            model=GENERATION_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.0,
-                response_mime_type="application/json",
-            ),
-        )
-        data = json.loads(response.text)
+        data = _generate_json(prompt)
         return ResolvedQueryContext(
             is_placement_related=bool(data.get("is_placement_related", True)),
             resolved_query=str(data.get("resolved_query", question)),
@@ -88,15 +99,7 @@ Respond strictly in JSON:
 }}
 """
     try:
-        response = client.models.generate_content(
-            model=GENERATION_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.0,
-                response_mime_type="application/json",
-            ),
-        )
-        data = json.loads(response.text)
+        data = _generate_json(prompt)
         return ResolvedQueryContext(
             is_placement_related=bool(data.get("is_placement_related", True)),
             resolved_query=question,

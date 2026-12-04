@@ -9,6 +9,7 @@ import AIAssistant from './views/AIAssistant';
 import Settings from './views/Settings';
 import Skills from './views/Skills';
 import Branches from './views/Branches';
+import Students from './views/Students';
 import Auth from './views/Auth';
 import { StudentDashboard } from './views/StudentViews';
 import { StudentJobs } from './views/StudentJobs';
@@ -55,6 +56,7 @@ function DashboardLayout() {
         <Route path="/placements" element={<ProtectedRoute><Placements /></ProtectedRoute>} />
         <Route path="/skills" element={<ProtectedRoute requireAdmin><Skills /></ProtectedRoute>} />
         <Route path="/branches" element={<ProtectedRoute requireAdmin><Branches /></ProtectedRoute>} />
+        <Route path="/students" element={<ProtectedRoute requireAdmin><Students /></ProtectedRoute>} />
         <Route path="/companies" element={<ProtectedRoute><Companies /></ProtectedRoute>} />
         <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
         <Route path="/ai-assistant" element={<ProtectedRoute><AIAssistant /></ProtectedRoute>} />

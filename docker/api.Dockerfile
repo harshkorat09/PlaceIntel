@@ -7,7 +7,7 @@ COPY packages packages
 RUN pnpm install --frozen-lockfile=false
 COPY apps/api apps/api
 COPY prisma prisma
-RUN pnpm --filter @placeintel/api prisma:generate
+RUN pnpm exec prisma generate --schema prisma/schema.prisma
 RUN pnpm --filter @placeintel/api build
 EXPOSE 4000
 CMD ["pnpm", "--filter", "@placeintel/api", "start"]

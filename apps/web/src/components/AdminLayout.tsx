@@ -11,8 +11,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
   const navItems: NavItem[] = [
     { label: 'Dashboard', path: '/', isEnd: true },
-    { label: 'Placement Drives', path: '/placements' },
+    { label: 'Drives', path: '/placements' },
     { label: 'Companies', path: '/companies' },
+    { label: 'Students', path: '/students' },
     { label: 'Analytics', path: '/analytics' },
     { label: 'Skills', path: '/skills' },
     { label: 'Branches', path: '/branches' },

@@ -1,16 +1,27 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { placementService } from '../api/placementService';
+import { profileService } from '../api/profileService';
 import { apiClient } from '../api/client';
-import type { Placement } from '../api/types';
+import type { Placement, StudentProfileData } from '../api/types';
+
+function checkStudentEligible(profile: StudentProfileData | null, p: Placement): boolean | null {
+  if (!profile || profile.cgpa == null || !profile.branch) return null;
+  if (p.status === 'Cancelled' || p.status === 'Completed') return false;
+  if (profile.cgpa < p.cgpaRequirement) return false;
+  if (p.eligibleBranches.length > 0 && !p.eligibleBranches.includes(profile.branch)) return false;
+  return true;
+}
 
 export function StudentJobs() {
   const [placements, setPlacements] = useState<Placement[]>([]);
+  const [profile, setProfile] = useState<StudentProfileData | null>(null);
+  const [eligibleOnly, setEligibleOnly] = useState(false);
   const [selectedPlacement, setSelectedPlacement] = useState<Placement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Calendar State
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 9, 1)); // Fixed to Oct 2026 to match original design, or use new Date()
+  const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'month' | 'week' | 'list'>('month');
 
   // Filter State
@@ -25,12 +36,14 @@ export function StudentJobs() {
   useEffect(() => {
     const fetchMeta = async () => {
       try {
-        const [branchRes, skillRes] = await Promise.all([
+        const [branchRes, skillRes, profRes] = await Promise.all([
           apiClient.get('/branches'),
-          apiClient.get('/skills')
+          apiClient.get('/skills'),
+          profileService.getProfile('me').catch(() => null),
         ]);
-        setBranches(branchRes as any[]);
-        setSkills(skillRes as any[]);
+        setBranches(Array.isArray(branchRes) ? branchRes : []);
+        setSkills(Array.isArray(skillRes) ? skillRes : []);
+        if (profRes) setProfile(profRes);
       } catch (err) {
         console.error('Failed to load filter metadata', err);
       }
@@ -77,6 +90,7 @@ export function StudentJobs() {
     setSelectedSkill('');
     setPackageRange('');
     setFilterYear('');
+    setEligibleOnly(false);
     const fetchEmpty = async () => {
       setLoading(true);
       const data = await placementService.getPlacements({});
@@ -84,9 +98,13 @@ export function StudentJobs() {
       if (data.length > 0) setSelectedPlacement(data[0]);
       else setSelectedPlacement(null);
       setLoading(false);
-    }
+    };
     fetchEmpty();
   };
+
+  const displayedPlacements = eligibleOnly
+    ? placements.filter((p) => checkStudentEligible(profile, p) === true)
+    : placements;
 
   // Generate Calendar Days (Simplified for the current month)
   const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
@@ -114,13 +132,16 @@ export function StudentJobs() {
     days.push({ day: '', isCurrentMonth: false, date: null });
   }
 
-  // Helper to find events for a day
+  // Helper to find events for a day (local date string to avoid UTC timezone shift)
   const getEventsForDay = (date: Date | null) => {
     if (!date) return { drives: [], deadlines: [] };
-    const dateStr = date.toISOString().split('T')[0];
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const dayNum = String(date.getDate()).padStart(2, '0');
+    const dateStr = `${y}-${m}-${dayNum}`;
     
-    const drives = placements.filter(p => p.driveDate === dateStr);
-    const deadlines = placements.filter(p => p.deadline === dateStr);
+    const drives = displayedPlacements.filter(p => p.driveDate === dateStr);
+    const deadlines = displayedPlacements.filter(p => p.deadline === dateStr);
     
     return { drives, deadlines };
   };
@@ -192,27 +213,43 @@ export function StudentJobs() {
                 <option value="">Any Package</option>
                 <option value="0-5">&lt; 5 LPA</option>
                 <option value="5-10">5 - 10 LPA</option>
-                <option value="10-15">10 - 15 LPA</option>
-                <option value="15-999">15+ LPA</option>
+                <option value="10-20">10 - 20 LPA</option>
+                <option value="20-999">20+ LPA</option>
               </select>
             </div>
             <div className="w-full sm:w-auto">
               <label className="font-label-uppercase text-label-uppercase text-secondary block mb-space-xxs">Year</label>
               <select value={filterYear} onChange={(e) => setFilterYear(e.target.value)} className="w-full sm:w-auto h-10 px-space-md bg-surface-container-low rounded-lg font-body-sm text-on-surface focus:outline-none cursor-pointer">
                 <option value="">All Years</option>
-                <option value="2024">2024</option>
                 <option value="2025">2025</option>
                 <option value="2026">2026</option>
+                <option value="2027">2027</option>
               </select>
             </div>
           </div>
-          <div className="flex items-center justify-end gap-space-sm pt-space-xs">
-            <button onClick={handleClearFilters} className="px-space-md py-1.5 rounded-lg font-title-sm text-secondary hover:bg-surface-container-low transition-colors" type="button">
-              Clear Filters
-            </button>
-            <button onClick={handleApplyFilters} className="px-space-md py-1.5 bg-primary-container text-on-primary rounded-lg font-title-sm shadow-sm hover:bg-primary transition-colors" type="button">
-              Apply Filters
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs">
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-primary">
+              <input
+                type="checkbox"
+                checked={eligibleOnly}
+                onChange={(e) => setEligibleOnly(e.target.checked)}
+                className="w-4 h-4 rounded accent-primary-container cursor-pointer"
+              />
+              <span>Eligible for Me Only</span>
+              {profile?.cgpa != null && profile?.branch && (
+                <span className="text-xs font-normal text-secondary">
+                  ({profile.branch}, CGPA {profile.cgpa.toFixed(2)})
+                </span>
+              )}
+            </label>
+            <div className="flex items-center gap-space-sm ml-auto">
+              <button onClick={handleClearFilters} className="px-space-md py-1.5 rounded-lg font-title-sm text-secondary hover:bg-surface-container-low transition-colors" type="button">
+                Clear Filters
+              </button>
+              <button onClick={handleApplyFilters} className="px-space-md py-1.5 bg-primary-container text-on-primary rounded-lg font-title-sm shadow-sm hover:bg-primary transition-colors" type="button">
+                Apply Filters
+              </button>
+            </div>
           </div>
         </section>
 
@@ -325,19 +362,28 @@ export function StudentJobs() {
               ) : (
                 /* LIST VIEW */
                 <div className="p-space-md flex flex-col gap-2">
-                  {placements.length > 0 ? (
-                    placements.map(p => (
-                      <div key={p.id} onClick={() => setSelectedPlacement(p)} className="p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container-high cursor-pointer transition-colors flex items-center justify-between">
+                  {displayedPlacements.length > 0 ? (
+                    displayedPlacements.map(p => {
+                      const elig = checkStudentEligible(profile, p);
+                      return (
+                      <div key={p.id} onClick={() => setSelectedPlacement(p)} className="p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container-high cursor-pointer transition-colors flex items-center justify-between gap-3">
                         <div>
-                          <div className="font-title-md text-primary">{p.companyName}</div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-title-md text-primary">{p.companyName}</span>
+                            {elig !== null && (
+                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${elig ? 'bg-[#E8F5E9] text-[#1B5E20]' : 'bg-error-container text-on-error-container'}`}>
+                                {elig ? 'Eligible' : 'Not Eligible'}
+                              </span>
+                            )}
+                          </div>
                           <div className="font-body-sm text-on-surface-variant">{p.role}</div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <div className="font-title-sm text-primary">{p.driveDate ? `Drive: ${p.driveDate}` : 'No Drive Date'}</div>
                           <div className="font-label-regular text-error">Deadline: {p.deadline}</div>
                         </div>
                       </div>
-                    ))
+                    )})
                   ) : (
                     <div className="text-center p-space-3xl text-secondary">No placements match your current filters.</div>
                   )}
@@ -351,7 +397,7 @@ export function StudentJobs() {
                   <span>Placement Engine Sync: All schedules up to date</span>
                 </div>
                 <div className="flex items-center gap-space-sm font-label-uppercase text-label-uppercase">
-                  <span>Eligible Drives: <strong className="text-primary">{placements.length}</strong></span>
+                  <span>Showing Drives: <strong className="text-primary">{displayedPlacements.length}</strong></span>
                 </div>
               </div>
             </div>
@@ -374,13 +420,35 @@ export function StudentJobs() {
                           </h2>
                           <span className="material-symbols-outlined text-surface-tint text-[18px]" title="Verified Recruiter">verified</span>
                         </div>
-                        <span className="font-label-regular text-label-regular text-on-surface-variant">Status: {selectedPlacement.status}</span>
+                        <span className="font-label-regular text-label-regular text-on-surface-variant">
+                          {checkStudentEligible(profile, selectedPlacement) === true
+                            ? 'You meet eligibility criteria'
+                            : checkStudentEligible(profile, selectedPlacement) === false
+                              ? 'Eligibility criteria not met'
+                              : `Status: ${selectedPlacement.status}`}
+                        </span>
                       </div>
                     </div>
-                    {/* Status Badge */}
-                    <div className="px-space-xs py-1 rounded-full bg-[#E8F5E9] text-[#1B5E20] font-label-uppercase text-label-uppercase uppercase flex items-center gap-1.5 shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#1B5E20]"></span>
-                      <span>Active</span>
+                    {/* Real Status Badge */}
+                    <div
+                      className={`px-space-xs py-1 rounded-full font-label-uppercase text-label-uppercase uppercase flex items-center gap-1.5 shrink-0 ${
+                        selectedPlacement.status === 'Cancelled'
+                          ? 'bg-error-container text-on-error-container'
+                          : selectedPlacement.status === 'Completed'
+                            ? 'bg-surface-container-high text-on-surface-variant'
+                            : 'bg-[#E8F5E9] text-[#1B5E20]'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          selectedPlacement.status === 'Cancelled'
+                            ? 'bg-error'
+                            : selectedPlacement.status === 'Completed'
+                              ? 'bg-on-surface-variant'
+                              : 'bg-[#1B5E20]'
+                        }`}
+                      ></span>
+                      <span>{selectedPlacement.status}</span>
                     </div>
                   </div>
                   
@@ -465,7 +533,7 @@ export function StudentJobs() {
                   <div className="flex flex-col gap-space-xs mt-auto">
                     <Link to={`/placements/${selectedPlacement.id}`} className="w-full bg-primary-container hover:bg-tertiary-container text-on-primary py-2.5 rounded-xl font-title-sm text-title-sm shadow-sm transition-all flex items-center justify-center gap-space-xs transform active:scale-[0.98]">
                       <span className="material-symbols-outlined text-[18px]">visibility</span>
-                      <span>View Full Details & Apply</span>
+                      <span>View Full Details &amp; Fit Score</span>
                     </Link>
                   </div>
                 </div>

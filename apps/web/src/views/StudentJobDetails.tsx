@@ -21,7 +21,7 @@ export const StudentJobDetails: FC<{ studentId: string }> = ({ studentId }) => {
         setPlacement(data);
         
         const fitData = await placementService.getFitScore(id);
-        setFitScoreData(fitData.data);
+        setFitScoreData(fitData);
       } catch (err: any) {
         setError(err.message || 'Error fetching details');
       } finally {
@@ -50,10 +50,11 @@ export const StudentJobDetails: FC<{ studentId: string }> = ({ studentId }) => {
     );
   }
 
-  const overallScore = fitScoreData?.score || 0;
-  const isHighMatch = overallScore >= 80;
-  const isMediumMatch = overallScore >= 50 && overallScore < 80;
-  
+  const overallScore = fitScoreData?.score ?? 0;
+  const isEligible = fitScoreData?.isEligible ?? false;
+  const isHighMatch = isEligible && overallScore >= 80;
+  const isMediumMatch = isEligible && overallScore >= 50 && overallScore < 80;
+
   const scoreColor = isHighMatch ? 'text-[#1B5E20]' : isMediumMatch ? 'text-[#8C5800]' : 'text-error';
 
   return (
@@ -134,11 +135,17 @@ export const StudentJobDetails: FC<{ studentId: string }> = ({ studentId }) => {
                     <div className="flex items-center gap-space-xs">
                       <span className={`w-2.5 h-2.5 rounded-full ${scoreColor.replace('text-', 'bg-')}`}></span>
                       <span className={`font-label-uppercase text-label-uppercase ${scoreColor}`}>
-                        {isHighMatch ? 'High Confidence Recommendation' : isMediumMatch ? 'Moderate Compatibility' : 'Low Compatibility'}
+                        {!isEligible
+                          ? 'Not Eligible'
+                          : isHighMatch
+                            ? 'High Confidence Recommendation'
+                            : isMediumMatch
+                              ? 'Moderate Compatibility'
+                              : 'Low Compatibility'}
                       </span>
                     </div>
                     <h2 className="font-headline-sm text-headline-sm text-primary-container">
-                      Verdict: {isHighMatch ? 'You should decisively apply.' : 'Review missing criteria before applying.'}
+                      Verdict: {isEligible && isHighMatch ? 'You are eligible and a strong match.' : isEligible ? 'You meet eligibility criteria—review missing skills.' : 'Eligibility criteria not satisfied for this drive.'}
                     </h2>
                   </div>
                 </div>

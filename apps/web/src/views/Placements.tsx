@@ -14,7 +14,7 @@ export default function Placements() {
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 9, 1)); 
+  const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'month' | 'list'>('month');
   
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -31,10 +31,11 @@ export default function Placements() {
   const [formCgpa, setFormCgpa] = useState('7.0');
   const [formDeadline, setFormDeadline] = useState('');
   const [formDriveDate, setFormDriveDate] = useState('');
+  const [formStatus, setFormStatus] = useState('Upcoming');
   const [formBranchIds, setFormBranchIds] = useState<number[]>([]);
   const [formSkillIds, setFormSkillIds] = useState<number[]>([]);
 
-  const fetchAll = async () => {
+  const fetchAll = async (preferredId?: string | null) => {
     try {
       setLoading(true);
       const [pData, cData, bData, sData] = await Promise.all([
@@ -47,7 +48,13 @@ export default function Placements() {
       setCompanies(cData);
       setBranches(bData);
       setSkills(sData);
-      if (pData.length > 0) setSelectedPlacement(pData[0]);
+      if (pData.length > 0) {
+        const targetId = preferredId ?? selectedPlacement?.id;
+        const match = targetId ? pData.find((p) => p.id === targetId) : null;
+        setSelectedPlacement(match ?? pData[0]);
+      } else {
+        setSelectedPlacement(null);
+      }
     } catch (err: any) {
       console.error(err.message || 'Failed to fetch placements');
       setError("Unable to load placement drives. Please try again.");
@@ -70,20 +77,26 @@ export default function Placements() {
       }
     }
     try {
+      let savedId = editPlacementId;
       if (editPlacementId) {
-        await placementService.updatePlacement(editPlacementId, {
-          position: formRole,
-          description: formDesc,
-          minPackage: formMinPackage ? parseFloat(formMinPackage) : null,
-          maxPackage: formMaxPackage ? parseFloat(formMaxPackage) : null,
-          cgpaCutoff: parseFloat(formCgpa) || 0,
-          deadline: formDeadline,
-          driveDate: formDriveDate || undefined,
-          branchIds: formBranchIds,
-          skillIds: formSkillIds
-        });
+        await placementService.updatePlacement(
+          editPlacementId,
+          {
+            position: formRole,
+            description: formDesc,
+            minPackage: formMinPackage ? parseFloat(formMinPackage) : null,
+            maxPackage: formMaxPackage ? parseFloat(formMaxPackage) : null,
+            cgpaCutoff: parseFloat(formCgpa) || 0,
+            deadline: formDeadline,
+            driveDate: formDriveDate || null,
+            status: formStatus,
+            branchIds: formBranchIds,
+            skillIds: formSkillIds
+          },
+          formFile,
+        );
       } else {
-        await placementService.createPlacement({
+        const created = await placementService.createPlacement({
           companyId: parseInt(formCompanyId),
           position: formRole,
           description: formDesc,
@@ -92,16 +105,19 @@ export default function Placements() {
           cgpaCutoff: parseFloat(formCgpa) || 0,
           deadline: formDeadline,
           driveDate: formDriveDate || undefined,
+          status: formStatus,
           branchIds: formBranchIds,
           skillIds: formSkillIds
         }, formFile);
+        savedId = created.placement.id;
       }
       setIsAddModalOpen(false);
       setEditPlacementId(null);
-      fetchAll();
-    } catch (err) {
+      setFormFile(null);
+      fetchAll(savedId);
+    } catch (err: any) {
       console.error(err);
-      setFormError('Failed to schedule drive. Please try again.');
+      setFormError(err?.message || 'Failed to schedule drive. Please try again.');
     }
   };
 
@@ -140,7 +156,10 @@ export default function Placements() {
 
   const getEventsForDay = (date: Date | null) => {
     if (!date) return { drives: [], deadlines: [] };
-    const dateStr = date.toISOString().split('T')[0];
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const dayNum = String(date.getDate()).padStart(2, '0');
+    const dateStr = `${y}-${m}-${dayNum}`;
     
     const drives = placements.filter(p => p.driveDate === dateStr);
     const deadlines = placements.filter(p => p.deadline === dateStr);
@@ -184,8 +203,10 @@ export default function Placements() {
               setFormCgpa('7.0');
               setFormDeadline('');
               setFormDriveDate('');
+              setFormStatus('Upcoming');
               setFormBranchIds([]);
               setFormSkillIds([]);
+              setFormError(null);
               setIsAddModalOpen(true);
             }}
             type="button"
@@ -335,7 +356,25 @@ export default function Placements() {
                     <span className="font-body-sm text-body-sm text-error">Deadline</span>
                     <span className="font-title-sm text-title-sm text-error font-bold">{selectedPlacement.deadline}</span>
                   </div>
+                  <div className="flex items-center justify-between py-1">
+                    <span className="font-body-sm text-body-sm text-on-surface-variant">Min CGPA</span>
+                    <span className="font-title-sm text-title-sm text-primary">{selectedPlacement.cgpaRequirement}</span>
+                  </div>
                 </div>
+                {selectedPlacement.attachmentUrl && (
+                  <a
+                    href={selectedPlacement.attachmentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mb-space-md px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container-high text-primary font-title-sm text-title-sm flex items-center justify-between transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[18px] text-error">picture_as_pdf</span>
+                      View Official Notice PDF
+                    </span>
+                    <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                  </a>
+                )}
                 <div className="flex flex-col gap-space-xs mt-auto">
                   <button onClick={() => {
                     const cId = companies.find(c => c.name === selectedPlacement.companyName)?.id || '';
@@ -352,8 +391,10 @@ export default function Placements() {
                     setFormCgpa(String(selectedPlacement.cgpaRequirement));
                     setFormDeadline(selectedPlacement.deadline);
                     setFormDriveDate(selectedPlacement.driveDate || '');
+                    setFormStatus(selectedPlacement.status || 'Upcoming');
                     setFormBranchIds(bIds);
                     setFormSkillIds(sIds);
+                    setFormError(null);
                     setIsAddModalOpen(true);
                   }} className="bg-surface-container-low hover:bg-surface-container-high text-primary py-2 rounded-xl font-title-sm text-title-sm transition-all flex items-center justify-center gap-1.5" type="button">
                     <span className="material-symbols-outlined text-[18px]">edit</span>
@@ -423,13 +464,24 @@ export default function Placements() {
                 <input required className="h-11 px-3.5 bg-surface rounded-lg border border-surface-container focus:ring-2 focus:ring-primary-container/20" type="number" step="0.1" value={formCgpa} onChange={e => setFormCgpa(e.target.value)} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="font-label-regular text-label-regular text-on-surface font-medium">Deadline (YYYY-MM-DD) *</label>
-                <input required className="h-11 px-3.5 bg-surface rounded-lg border border-surface-container focus:ring-2 focus:ring-primary-container/20" type="text" value={formDeadline} onChange={e => setFormDeadline(e.target.value)} placeholder="2026-10-15" />
+                <label className="font-label-regular text-label-regular text-on-surface font-medium">Deadline *</label>
+                <input required className="h-11 px-3.5 bg-surface rounded-lg border border-surface-container focus:ring-2 focus:ring-primary-container/20" type="date" value={formDeadline} onChange={e => setFormDeadline(e.target.value)} />
               </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="font-label-regular text-label-regular text-on-surface font-medium">Drive Date (YYYY-MM-DD)</label>
-              <input className="h-11 px-3.5 bg-surface rounded-lg border border-surface-container focus:ring-2 focus:ring-primary-container/20" type="text" value={formDriveDate} onChange={e => setFormDriveDate(e.target.value)} placeholder="Optional" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="font-label-regular text-label-regular text-on-surface font-medium">Drive Date</label>
+                <input className="h-11 px-3.5 bg-surface rounded-lg border border-surface-container focus:ring-2 focus:ring-primary-container/20" type="date" value={formDriveDate} onChange={e => setFormDriveDate(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="font-label-regular text-label-regular text-on-surface font-medium">Status</label>
+                <select className="h-11 px-3.5 bg-surface rounded-lg border border-surface-container focus:ring-2 focus:ring-primary-container/20" value={formStatus} onChange={e => setFormStatus(e.target.value)}>
+                  <option value="Upcoming">Upcoming</option>
+                  <option value="Ongoing">Ongoing</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
             </div>
             
             <div className="flex flex-col gap-1.5">
@@ -448,12 +500,12 @@ export default function Placements() {
               <label className="font-label-regular text-label-regular text-on-surface font-medium">Description</label>
               <textarea className="p-3.5 bg-surface rounded-lg border border-surface-container focus:ring-2 focus:ring-primary-container/20" rows={3} value={formDesc} onChange={e => setFormDesc(e.target.value)}></textarea>
             </div>
-            {!editPlacementId && (
-              <div className="flex flex-col gap-1.5">
-                <label className="font-label-regular text-label-regular text-on-surface font-medium">Placement Notice PDF</label>
-                <input type="file" accept="application/pdf" className="p-2 border border-surface-container rounded-lg font-body-sm bg-surface" onChange={e => setFormFile(e.target.files?.[0] || null)} />
-              </div>
-            )}
+            <div className="flex flex-col gap-1.5">
+              <label className="font-label-regular text-label-regular text-on-surface font-medium">
+                {editPlacementId ? 'Upload / Replace Notice PDF (Optional)' : 'Placement Notice PDF'}
+              </label>
+              <input type="file" accept="application/pdf" className="p-2 border border-surface-container rounded-lg font-body-sm bg-surface" onChange={e => setFormFile(e.target.files?.[0] || null)} />
+            </div>
             
             <div className="pt-4 flex items-center justify-end gap-3 border-t border-surface-container">
               <button className="px-4 py-2.5 rounded-lg text-on-surface hover:bg-surface-container font-title-sm text-title-sm transition-colors" onClick={() => setIsAddModalOpen(false)} type="button">

@@ -17,11 +17,25 @@ interface Message {
 
 export default function AIAssistant() {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [sessionId, setSessionId] = useState<number | null>(null);
   const [inputQuery, setInputQuery] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   
   const chatLogsRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Load latest persisted chat session on mount.
+  useEffect(() => {
+    let active = true;
+    chatService.getHistory().then((history) => {
+      if (!active || !history.messages.length) return;
+      setSessionId(history.session_id);
+      setMessages(history.messages);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Auto-scroll chat to bottom whenever messages or typing state changes.
   useEffect(() => {
@@ -50,8 +64,11 @@ export default function AIAssistant() {
     }
 
     try {
-      const response = await chatService.askQuestion(trimmedQuery);
-      
+      const response = await chatService.askQuestion(trimmedQuery, sessionId);
+      if (response.session_id) {
+        setSessionId(response.session_id);
+      }
+
       const aiMsg: Message = {
         id: Date.now() + 1,
         sender: 'ai',
@@ -76,6 +93,7 @@ export default function AIAssistant() {
 
   const handleClearChat = () => {
     setMessages([]);
+    setSessionId(null);
     setInputQuery('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';

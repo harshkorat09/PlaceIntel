@@ -8,7 +8,7 @@ PlaceIntel is a placement intelligence platform for CHARUSAT. It turns scattered
 apps/
   web/       React + TypeScript frontend
   api/       Express + TypeScript REST API
-  chatbot/   FastAPI retrieval and answer service
+  chatbot/   Compose-started FastAPI placeholder chat service
 packages/
   shared/    Shared TypeScript contracts
   ui/        Shared UI components
@@ -25,6 +25,8 @@ uploads/     Local attachment storage
 
 ```bash
 copy .env.example .env
+# Edit .env and set JWT_SECRET to a random value of at least 32 characters.
+# Set both PLACEINTEL_SEED_* passwords before running the seed command.
 pnpm install
 docker compose up postgres -d
 pnpm db:generate
@@ -33,4 +35,4 @@ pnpm db:seed
 pnpm dev
 ```
 
-The SRS is the source of truth for the first implementation scope. The scaffold keeps the chatbot isolated from the main API while keeping its source chunks in the same PostgreSQL database through Prisma/pgvector.
+The SRS is the source of truth for the first implementation scope. Docker Compose builds the RAG chatbot from `chatbot/` and reads its Gemini/database settings from `chatbot/.env`; the older placeholder under `apps/chatbot` is not used. Apply database migrations and seed placement data before asking questions, and ingest placement notices when document-based answers are required. The Compose services do not include the web client, which must be started separately. The `.env.example` file documents required local configuration; never commit `.env` or seed credentials.

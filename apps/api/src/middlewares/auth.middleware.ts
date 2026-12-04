@@ -1,8 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError, ForbiddenError } from '../utils/errors.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_for_dev';
+import { getJwtSecret } from '../config/secrets.js';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -23,10 +22,13 @@ export const authenticate = (req: AuthRequest, res: Response, next: NextFunction
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = jwt.verify(token, getJwtSecret()) as any;
     req.user = { userId: decoded.userId, role: decoded.role };
     next();
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('JWT_SECRET must be configured')) {
+      return next(error);
+    }
     return next(new UnauthorizedError('Token verification failed'));
   }
 };

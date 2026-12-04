@@ -50,7 +50,7 @@ client = genai.Client(
 )
 
 
-MAX_OUTPUT_TOKENS = 1000
+MAX_OUTPUT_TOKENS = 4096
 
 
 # ---------------------------------------------------------
@@ -102,6 +102,11 @@ def _generate_with_model(
     if response.candidates:
         finish_reason = response.candidates[0].finish_reason
 
+    if finish_reason == types.FinishReason.MAX_TOKENS:
+        raise ValueError(
+            f"{model} reached the output token limit."
+        )
+
     print(
         f"Gemini model: {model} | "
         f"Generation: {generation_time:.3f}s | "
@@ -120,6 +125,7 @@ def _generate_with_model(
 def generate_answer(
     question: str,
     retrieved_chunks: list[dict[str, Any]],
+    student_profile: dict[str, Any] | None = None,
 ) -> GenerationResult:
     """
     Generate a grounded placement answer.
@@ -196,6 +202,7 @@ def generate_answer(
     prompt = build_rag_prompt(
         question=question,
         context=context,
+        student_profile=student_profile,
     )
 
     # ---------------------------------------------------------

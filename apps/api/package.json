@@ -6,7 +6,10 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc --outDir dist --rootDir src -p tsconfig.json",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "prisma:generate": "prisma generate --schema ../../prisma/schema.prisma"
   },
   "keywords": [],
   "author": "",

@@ -33,14 +33,14 @@ export function PlaceIntelNavbar({
   // Distinct rounded inner navigation pill styling
   // Added whitespace-nowrap to prevent awkward wrapping of text like "Ask PlaceIntel"
   const navItemClass = ({ isActive }: { isActive: boolean }) => 
-    `flex items-center gap-1.5 px-4 py-1.5 rounded-full font-title-sm text-title-sm transition-all duration-200 whitespace-nowrap ${
+    `flex items-center gap-1.5 px-2.5 2xl:px-3.5 py-1.5 rounded-full font-title-sm text-[13px] 2xl:text-title-sm transition-all duration-200 whitespace-nowrap ${
       isActive 
         ? 'bg-[#07203F] text-white shadow-sm' 
         : 'bg-transparent text-[#667085] hover:text-[#07203F] hover:bg-surface-container-lowest'
     }`;
 
   const specialNavItemClass = ({ isActive }: { isActive: boolean }) => 
-    `flex items-center gap-1.5 px-4 py-1.5 rounded-full font-title-sm text-title-sm transition-all duration-200 whitespace-nowrap ${
+    `flex items-center gap-1.5 px-2.5 2xl:px-3.5 py-1.5 rounded-full font-title-sm text-[13px] 2xl:text-title-sm transition-all duration-200 whitespace-nowrap ${
       isActive 
         ? 'bg-[#07203F] text-white shadow-sm' 
         : 'bg-[#F5F3E1]/40 text-[#07203F] hover:bg-[#F5F3E1] border border-transparent'
@@ -52,14 +52,14 @@ export function PlaceIntelNavbar({
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 h-[76px] bg-background z-50 flex items-center justify-center">
-        {/* Full width container with controlled spacing. Uses a 3-zone flex layout */}
-        <div className="w-full h-full px-6 xl:px-10 flex items-center justify-between gap-6 max-w-[1920px]">
+      <header className="fixed top-0 left-0 right-0 h-[76px] bg-background z-50 flex items-center justify-center border-b border-surface-container/60">
+        {/* Full width container with controlled spacing. Non-overlapping 3-zone flex layout */}
+        <div className="w-full h-full px-4 xl:px-8 flex items-center justify-between gap-3 xl:gap-4 max-w-[1920px]">
           
           {/* =========================================
               LEFT ZONE: Branding
           ========================================= */}
-          <div className="flex flex-1 items-center justify-start gap-4 min-w-0">
+          <div className="flex items-center justify-start gap-3 shrink-0">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-lg bg-[#07203F] flex items-center justify-center shrink-0 shadow-sm">
                 <span className="material-symbols-outlined text-white text-[20px]">hub</span>
@@ -67,7 +67,7 @@ export function PlaceIntelNavbar({
               <span className="font-title-md text-title-md text-[#031024] tracking-tight hidden sm:block font-bold">PlaceIntel</span>
             </div>
             
-            <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-[#667085] border border-surface-variant shrink-0 ml-2">
+            <div className="hidden 2xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-[#667085] border border-surface-variant shrink-0">
               <span className="material-symbols-outlined text-[16px]">{userRoleIcon}</span>
               <span className="font-label-uppercase text-[11px] tracking-wider font-semibold">{userRoleLabel}</span>
             </div>
@@ -76,8 +76,8 @@ export function PlaceIntelNavbar({
           {/* =========================================
               CENTER ZONE: Navigation Pill
           ========================================= */}
-          <div className="flex-none flex items-center justify-center">
-            <nav className="hidden xl:flex items-center gap-1 p-1.5 bg-surface-container-low border border-surface-container-high rounded-full shadow-inner">
+          <div className="flex items-center justify-center min-w-0">
+            <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 p-1.5 bg-surface-container-low border border-surface-container-high rounded-full shadow-inner">
               {navItems.map((item) => (
                 <React.Fragment key={item.path}>
                   {item.isSpecial && <div className="w-px h-5 bg-surface-container-high mx-1"></div>}
@@ -99,7 +99,7 @@ export function PlaceIntelNavbar({
                   {item.isSpecial && <div className="w-px h-5 bg-surface-container-high mx-0.5"></div>}
                   <NavLink 
                     to={item.path} 
-                    className={({ isActive }) => `flex items-center gap-1 px-3 py-1.5 rounded-full font-title-sm text-[13px] transition-all duration-200 whitespace-nowrap ${isActive ? 'bg-[#07203F] text-white' : 'text-[#667085] hover:bg-surface-container-lowest hover:text-[#07203F]'}`}
+                    className={({ isActive }) => `flex items-center gap-1 px-2.5 py-1.5 rounded-full font-title-sm text-[12px] transition-all duration-200 whitespace-nowrap ${isActive ? 'bg-[#07203F] text-white' : 'text-[#667085] hover:bg-surface-container-lowest hover:text-[#07203F]'}`}
                     end={item.isEnd}
                   >
                     {item.icon && <span className="material-symbols-outlined text-[14px]">{item.icon}</span>}
@@ -113,8 +113,8 @@ export function PlaceIntelNavbar({
           {/* =========================================
               RIGHT ZONE: Account Controls
           ========================================= */}
-          <div className="flex flex-1 items-center justify-end min-w-0">
-            <div className="flex items-center gap-4">
+          <div className="flex items-center justify-end shrink-0">
+            <div className="flex items-center gap-2 2xl:gap-3">
               
               {/* Settings / Profile Icons */}
               {roleType === 'STUDENT' && (
@@ -137,21 +137,24 @@ export function PlaceIntelNavbar({
               )}
 
               {/* Vertical Divider */}
-              <div className="hidden lg:block w-px h-8 bg-surface-container-high mx-2"></div>
+              <div className="hidden lg:block w-px h-7 bg-surface-container-high mx-0.5"></div>
 
               {/* User Identity */}
-              <div className="flex items-center gap-3">
-                <div className="hidden sm:flex flex-col text-right">
-                  <span className="font-title-sm text-title-sm text-[#031024] leading-none truncate max-w-[160px] font-bold">{userIdentifier}</span>
+              <div className="flex items-center gap-2.5">
+                <div className="hidden 2xl:flex flex-col text-right">
+                  <span className="font-title-sm text-title-sm text-[#031024] leading-none truncate max-w-[150px] font-bold">{userIdentifier}</span>
                   {userSubIdentifier && (
-                    <span className="font-label-regular text-[12px] text-[#667085] truncate max-w-[160px] mt-1">
+                    <span className="font-label-regular text-[12px] text-[#667085] truncate max-w-[150px] mt-1">
                       {userSubIdentifier}
                     </span>
                   )}
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#07203F] flex items-center justify-center text-white font-title-sm shadow-sm shrink-0 font-bold border-2 border-surface-container-lowest outline outline-1 outline-surface-container-high">
+                <div
+                  title={`${userIdentifier}${userSubIdentifier ? ` (${userSubIdentifier})` : ''}`}
+                  className="w-9 h-9 rounded-full bg-[#07203F] flex items-center justify-center text-white font-title-sm shadow-sm shrink-0 font-bold border-2 border-surface-container-lowest outline outline-1 outline-surface-container-high"
+                >
                   {roleType === 'ADMIN' ? (
-                    <span className="material-symbols-outlined text-[20px]">admin_panel_settings</span>
+                    <span className="material-symbols-outlined text-[18px]">admin_panel_settings</span>
                   ) : (
                     getInitials(userIdentifier)
                   )}
@@ -161,10 +164,10 @@ export function PlaceIntelNavbar({
               {/* Logout Action */}
               <button 
                 onClick={logout}
-                className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full text-[#667085] hover:bg-[#FFF0F0] hover:text-[#B3261E] transition-colors shrink-0 ml-2 border border-transparent hover:border-[#F9DEDC]"
+                className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full text-[#667085] hover:bg-[#FFF0F0] hover:text-[#B3261E] transition-colors shrink-0 border border-transparent hover:border-[#F9DEDC]"
                 title="Logout"
               >
-                <span className="material-symbols-outlined text-[22px]">logout</span>
+                <span className="material-symbols-outlined text-[20px]">logout</span>
               </button>
 
               {/* Mobile Menu Toggle */}

@@ -135,20 +135,34 @@ export const createPlacement = asyncHandler(async (req: Request, res: Response) 
 export const updatePlacement = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   const { branchIds, skillIds, ...data } = req.body;
-  
-  const existingPlacement = await prisma.placement.findUnique({ where: { id: parseInt(id as string) } });
-  if (!existingPlacement) {
-    throw new NotFoundError('Placement not found');
-  }
+  const placementId = Number(id);
 
   if (data.deadline) data.deadline = new Date(data.deadline);
-  if (data.driveDate) data.driveDate = new Date(data.driveDate);
+  if (data.driveDate !== undefined) data.driveDate = data.driveDate ? new Date(data.driveDate) : null;
 
-  // Note: Deep update of branch/skill M2M handled ideally in a transaction if passed.
-  // Simplifying here for primitive updates as requested.
-  const placement = await prisma.placement.update({
-    where: { id: parseInt(id as string) },
-    data
+  const placement = await prisma.$transaction(async (tx) => {
+    const existingPlacement = await tx.placement.findUnique({ where: { id: placementId } });
+    if (!existingPlacement) throw new NotFoundError('Placement not found');
+
+    if (branchIds !== undefined) {
+      await tx.placementBranch.deleteMany({ where: { placementId } });
+      if (branchIds.length > 0) {
+        await tx.placementBranch.createMany({
+          data: branchIds.map((branchId: number) => ({ placementId, branchId })),
+        });
+      }
+    }
+
+    if (skillIds !== undefined) {
+      await tx.placementSkill.deleteMany({ where: { placementId } });
+      if (skillIds.length > 0) {
+        await tx.placementSkill.createMany({
+          data: skillIds.map((skillId: number) => ({ placementId, skillId })),
+        });
+      }
+    }
+
+    return tx.placement.update({ where: { id: placementId }, data });
   });
   
   res.json({ success: true, message: 'Placement updated', data: placement });

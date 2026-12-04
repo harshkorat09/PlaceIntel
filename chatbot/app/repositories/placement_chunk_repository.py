@@ -101,6 +101,28 @@ def create_attachment(
         connection.close()
 
 
+def count_chunks_by_attachment(attachment_id: int) -> int:
+    """Return the number of chunks stored for an attachment."""
+    if attachment_id <= 0:
+        raise ValueError("Attachment ID must be greater than 0.")
+
+    connection = get_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM "PlacementChunk"
+                WHERE "attachmentId" = %s;
+                """,
+                (attachment_id,),
+            )
+            row = cursor.fetchone()
+            return int(row[0]) if row else 0
+    finally:
+        connection.close()
+
+
 def delete_chunks_by_attachment(attachment_id: int) -> int:
     """
     Delete all chunks belonging to an attachment.

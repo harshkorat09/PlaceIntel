@@ -52,12 +52,33 @@ export default function Dashboard() {
 
   const isEmpty = placements.length === 0 && analytics.totalCompanies === 0;
 
-  // Active drives are placements with deadlines in the future or no deadline
-  const activeDrives = placements.filter(p => !p.deadline || new Date(p.deadline) >= new Date());
+  // Active drives are non-completed/non-cancelled placements with upcoming or unset deadlines
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const activeDrives = placements.filter(
+    (p) =>
+      !['Completed', 'Cancelled'].includes(p.status) &&
+      (!p.deadline || new Date(`${p.deadline}T00:00:00`) >= today),
+  );
+  const completedDrives = placements.filter((p) => p.status === 'Completed');
+  const activeSharePct =
+    placements.length > 0
+      ? Math.round((activeDrives.length / placements.length) * 100)
+      : 0;
 
-  // Upcoming deadlines (next 3)
+  // Real highest & average package across drives that specify a package
+  const packageValues = placements
+    .map((p) => p.maxPackage ?? p.minPackage)
+    .filter((v): v is number => v != null && v > 0);
+  const highestPackage = packageValues.length > 0 ? Math.max(...packageValues) : 0;
+  const avgPackage =
+    packageValues.length > 0
+      ? packageValues.reduce((sum, v) => sum + v, 0) / packageValues.length
+      : 0;
+
+  // Upcoming deadlines (next 3 future deadlines, sorted soonest first)
   const upcomingDeadlines = placements
-    .filter(p => p.deadline)
+    .filter((p) => p.deadline && new Date(`${p.deadline}T00:00:00`) >= today)
     .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
     .slice(0, 3);
 
@@ -73,7 +94,7 @@ export default function Dashboard() {
           </div>
           <h1 className="font-headline-lg text-headline-lg text-primary tracking-tight">Placement Administration Dashboard</h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-1">
-            Consolidated operational oversight of active campus drives, company partnerships, and institutional placement milestones for Academic Session 2025–26.
+            Consolidated operational oversight of active campus drives, company partnerships, and institutional placement milestones.
           </p>
         </div>
         {/* Action Buttons */}
@@ -134,12 +155,12 @@ export default function Dashboard() {
           </div>
         </div>
         
-        {/* Placement Clearance */}
+        {/* Total Drives */}
         <div className="bg-surface-container-lowest p-space-lg rounded-2xl flex flex-col justify-between shadow-sm">
           <div className="flex items-start justify-between">
             <div className="flex flex-col">
-              <span className="font-label-uppercase text-label-uppercase text-on-surface-variant uppercase tracking-wider">Total Hires (Est)</span>
-              <span className="font-headline-lg text-headline-lg text-primary tracking-tight mt-1">{analytics.totalPlacements}</span>
+              <span className="font-label-uppercase text-label-uppercase text-on-surface-variant uppercase tracking-wider">Total Drives</span>
+              <span className="font-headline-lg text-headline-lg text-primary tracking-tight mt-1">{placements.length}</span>
             </div>
             <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary-container">
               <span className="material-symbols-outlined text-[22px]">check_circle</span>
@@ -147,18 +168,23 @@ export default function Dashboard() {
           </div>
           <div className="mt-4 flex items-center gap-2">
             <div className="flex-1 bg-surface-container h-1.5 rounded-full overflow-hidden">
-              <div className="bg-primary-container h-full rounded-full" style={{ width: '78.4%' }}></div>
+              <div className="bg-primary-container h-full rounded-full" style={{ width: `${activeSharePct}%` }}></div>
             </div>
-            <span className="font-label-regular text-label-regular text-on-surface-variant shrink-0">Target 90% benchmark</span>
+            <span className="font-label-regular text-label-regular text-on-surface-variant shrink-0">
+              {completedDrives.length} completed
+            </span>
           </div>
         </div>
         
-        {/* Apex Package */}
+        {/* Highest Package */}
         <div className="bg-primary-container p-space-lg rounded-2xl flex flex-col justify-between text-on-primary shadow-sm">
           <div className="flex items-start justify-between">
             <div className="flex flex-col">
-              <span className="font-label-uppercase text-label-uppercase text-on-primary-container uppercase tracking-wider">Avg Apex Package</span>
-              <span className="font-headline-lg text-headline-lg text-on-primary tracking-tight mt-1">₹44.0 <span className="font-title-sm text-title-sm font-normal text-on-primary-container">LPA</span></span>
+              <span className="font-label-uppercase text-label-uppercase text-on-primary-container uppercase tracking-wider">Highest Package</span>
+              <span className="font-headline-lg text-headline-lg text-on-primary tracking-tight mt-1">
+                {highestPackage > 0 ? `₹${highestPackage.toFixed(1)}` : 'N/A'}{' '}
+                {highestPackage > 0 && <span className="font-title-sm text-title-sm font-normal text-on-primary-container">LPA</span>}
+              </span>
             </div>
             <div className="w-10 h-10 rounded-xl bg-tertiary-container flex items-center justify-center text-on-tertiary">
               <span className="material-symbols-outlined text-[22px]">workspace_premium</span>
@@ -167,7 +193,7 @@ export default function Dashboard() {
           <div className="mt-4 flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-container text-on-tertiary-container font-label-regular text-label-regular">
               <span className="w-1.5 h-1.5 rounded-full bg-inverse-primary"></span>
-              Tier-1
+              {avgPackage > 0 ? `Avg ₹${avgPackage.toFixed(1)} LPA` : 'No packages yet'}
             </span>
           </div>
         </div>

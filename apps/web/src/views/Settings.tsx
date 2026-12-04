@@ -1,7 +1,41 @@
+import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { apiClient } from '../api/client';
 
 export default function Settings() {
   const { user } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordMessage(null);
+
+    if (newPassword.length < 8) {
+      setPasswordMessage({ type: 'error', text: 'New password must be at least 8 characters.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+
+    try {
+      setSavingPassword(true);
+      await apiClient.put('/auth/change-password', { currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordMessage({ type: 'success', text: 'Password updated successfully.' });
+    } catch (err: any) {
+      setPasswordMessage({ type: 'error', text: err?.message || 'Failed to update password.' });
+    } finally {
+      setSavingPassword(false);
+    }
+  };
 
   return (
     <div className="flex flex-col w-full pb-space-3xl">
@@ -67,6 +101,78 @@ export default function Settings() {
                 </div>
               </div>
             </div>
+          </section>
+        </div>
+
+        {/* Right Column: Change Password */}
+        <div className="lg:col-span-4">
+          <section className="bg-surface-container-lowest rounded-2xl p-space-xl shadow-sm border border-surface-variant/50">
+            <div className="flex items-center gap-space-sm pb-space-md mb-space-lg border-b border-surface-container-high">
+              <div className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+                <span className="material-symbols-outlined text-[20px]">key</span>
+              </div>
+              <div>
+                <h3 className="font-title-md text-title-md text-primary">Change Password</h3>
+                <p className="font-body-sm text-body-sm text-secondary">Update your administrator credentials</p>
+              </div>
+            </div>
+
+            <form onSubmit={handlePasswordChange} className="flex flex-col gap-4">
+              {passwordMessage && (
+                <div
+                  className={`p-3 rounded-lg font-body-sm ${
+                    passwordMessage.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      : 'bg-error-container text-on-error-container'
+                  }`}
+                >
+                  {passwordMessage.text}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1.5">
+                <label className="font-label-regular text-label-regular text-on-surface font-medium">Current Password</label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="h-11 px-3.5 bg-surface-container-low rounded-lg font-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container/20"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="font-label-regular text-label-regular text-on-surface font-medium">New Password (min 8 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="h-11 px-3.5 bg-surface-container-low rounded-lg font-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container/20"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="font-label-regular text-label-regular text-on-surface font-medium">Confirm New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="h-11 px-3.5 bg-surface-container-low rounded-lg font-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container/20"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingPassword}
+                className="mt-2 h-11 rounded-lg bg-primary-container text-on-primary font-title-sm hover:bg-primary transition-colors disabled:opacity-50"
+              >
+                {savingPassword ? 'Updating...' : 'Update Password'}
+              </button>
+            </form>
           </section>
         </div>
       </div>

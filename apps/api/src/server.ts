@@ -12,6 +12,7 @@ import branchRoutes from './routes/branch.routes.js';
 import statsRoutes from './routes/stats.routes.js';
 import profileRoutes from './routes/profile.routes.js';
 import chatRoutes from './routes/chat.routes.js';
+import studentRoutes from './routes/student.routes.js';
 import { login } from './controllers/auth.controller.js';
 
 const app: Express = express();
@@ -33,6 +34,7 @@ app.use('/api/skills', skillsRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/students', studentRoutes);
 
 app.get('/health', (_req, res) => res.json({ service: 'placeintel-api', status: 'ok' }));
 

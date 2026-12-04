@@ -6,6 +6,7 @@ from app.ingestion.embedding import generate_embedding
 from app.ingestion.pdf_loader import extract_pdf
 from app.ingestion.text_cleaner import clean_text
 from app.repositories.placement_chunk_repository import (
+    count_chunks_by_attachment,
     create_attachment,
     create_chunk,
     delete_chunks_by_attachment,
@@ -78,11 +79,14 @@ def ingest_pdf(
         file_hash
     )
 
+    reused_attachment_id: int | None = None
     if existing_attachment is not None:
-        raise ValueError(
-            "This document has already been ingested. "
-            f"Existing attachment ID: {existing_attachment['id']}"
-        )
+        if count_chunks_by_attachment(existing_attachment["id"]) > 0:
+            raise ValueError(
+                "This document has already been ingested. "
+                f"Existing attachment ID: {existing_attachment['id']}"
+            )
+        reused_attachment_id = existing_attachment["id"]
 
     # ---------------------------------------------------------
     # 3. Extract PDF
@@ -134,21 +138,25 @@ def ingest_pdf(
     )
 
     # ---------------------------------------------------------
-    # 5. Create Attachment
+    # 5. Create or reuse Attachment
     # ---------------------------------------------------------
 
-    print("\n[3] Creating attachment...")
+    if reused_attachment_id is not None:
+        attachment_id = reused_attachment_id
+        print(f"\n[3] Reusing existing attachment ID: {attachment_id}")
+    else:
+        print("\n[3] Creating attachment...")
 
-    attachment_id = create_attachment(
-        placement_id=placement_id,
-        file_path=str(path),
-        file_type=file_type,
-        file_hash=file_hash,
-    )
+        attachment_id = create_attachment(
+            placement_id=placement_id,
+            file_path=str(path),
+            file_type=file_type,
+            file_hash=file_hash,
+        )
 
-    print(
-        f"Attachment ID: {attachment_id}"
-    )
+        print(
+            f"Attachment ID: {attachment_id}"
+        )
 
     # ---------------------------------------------------------
     # 6. Generate embeddings and store chunks

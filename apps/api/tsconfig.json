@@ -40,6 +40,8 @@
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
+    "noEmitOnError": true,
   },
+  "include": ["src/**/*.ts"],
   "exclude": ["src/generated"]
 }

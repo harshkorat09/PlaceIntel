@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { prisma } from '../db.js';
 
 interface ChatSource {
   notice: string;
@@ -8,6 +9,7 @@ interface ChatSource {
 interface ChatbotResponse {
   answer: string;
   sources: ChatSource[];
+  session_id?: number | null;
 }
 
 interface ChatbotSuccessResponse {
@@ -55,7 +57,7 @@ export const chatWithAssistant = async (
           },
           body: JSON.stringify({
             question: question.trim(),
-            user_id: user?.id,
+            user_id: user?.userId,
             session_id: session_id ? Number(session_id) : undefined,
           }),
           signal: controller.signal,
@@ -106,6 +108,46 @@ export const chatWithAssistant = async (
     return res.status(502).json({
       success: false,
       message: 'Unable to reach chatbot service',
+    });
+  }
+};
+
+export const getLatestChatHistory = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.userId;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+
+    const session = await prisma.chatSession.findFirst({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          take: 30,
+        },
+      },
+    });
+
+    return res.json({
+      success: true,
+      data: session
+        ? {
+            session_id: session.id,
+            messages: session.messages.map((m) => ({
+              id: m.id,
+              sender: m.role === 'USER' ? 'user' : 'ai',
+              text: m.content,
+            })),
+          }
+        : { session_id: null, messages: [] },
+    });
+  } catch (error) {
+    console.error('Failed to load chat history:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to load chat history',
     });
   }
 };

@@ -8,6 +8,7 @@ from app.generation.answer_generator import generate_answer
 from app.retrieval.hybrid_retriever import retrieve_hybrid
 from app.retrieval.source_builder import build_sources
 from app.repositories.chat_repository import get_or_create_session, get_recent_messages, save_message
+from app.repositories.student_repository import get_student_profile
 from app.generation.question_resolver import resolve_question
 
 
@@ -42,10 +43,12 @@ async def chat(
         user_id = request.user_id
         session_id = request.session_id
 
-        # 1. Setup session
+        # 1. Setup session & student profile
+        student_profile = None
         if user_id:
             session_id = get_or_create_session(user_id=user_id, session_id=session_id)
             recent_messages = get_recent_messages(session_id=session_id, limit=6)
+            student_profile = get_student_profile(user_id=user_id)
         else:
             recent_messages = []
 
@@ -72,12 +75,14 @@ async def chat(
             question=resolved_query,
             top_k_pdf=5,
             company_filter=company_filter,
+            student_profile=student_profile,
         )
 
         # 4. Generate grounded answer
         generation_result = generate_answer(
             question=resolved_query,
             retrieved_chunks=retrieved_chunks,
+            student_profile=student_profile,
         )
 
         # 5. Build sources

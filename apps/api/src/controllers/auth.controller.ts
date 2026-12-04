@@ -5,11 +5,11 @@ import { prisma } from '../db.js';
 import { UnauthorizedError, ValidationError, NotFoundError } from '../utils/errors.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import type { AuthRequest } from '../middlewares/auth.middleware.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_for_dev';
+import { getJwtSecret } from '../config/secrets.js';
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
-  const { email, password, name, role, rollNo, cgpa, institute, phone, branchId } = req.body;
+  const jwtSecret = getJwtSecret();
+  const { email, password, name, rollNo, cgpa, institute, phone, branchId } = req.body;
 
   const existingUser = await prisma.user.findUnique({ where: { email } });
   if (existingUser) {
@@ -23,7 +23,8 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
       email,
       passwordHash,
       name,
-      role: role || 'STUDENT',
+      // Public self-registration must never grant administrator privileges.
+      role: 'STUDENT',
       rollNo,
       cgpa,
       institute,
@@ -32,7 +33,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
     }
   });
 
-  const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: '1d' });
+  const token = jwt.sign({ userId: user.id, role: user.role }, jwtSecret, { expiresIn: '1d' });
 
   res.status(201).json({
     success: true,
@@ -42,6 +43,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const login = asyncHandler(async (req: Request, res: Response) => {
+  const jwtSecret = getJwtSecret();
   const { email, password } = req.body;
 
   const user = await prisma.user.findUnique({ where: { email } });
@@ -54,7 +56,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     throw new UnauthorizedError('Invalid credentials');
   }
 
-  const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: '1d' });
+  const token = jwt.sign({ userId: user.id, role: user.role }, jwtSecret, { expiresIn: '1d' });
 
   res.status(200).json({
     success: true,
@@ -75,4 +77,26 @@ export const me = asyncHandler(async (req: AuthRequest, res: Response) => {
   if (!user) throw new NotFoundError('User not found');
 
   res.status(200).json({ success: true, data: { user } });
+});
+
+export const changePassword = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const userId = req.user?.userId;
+  if (!userId) throw new UnauthorizedError('Unauthorized');
+
+  const { currentPassword, newPassword } = req.body;
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new NotFoundError('User not found');
+
+  const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!isMatch) {
+    throw new UnauthorizedError('Current password is incorrect');
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash },
+  });
+
+  res.status(200).json({ success: true, message: 'Password updated successfully' });
 });

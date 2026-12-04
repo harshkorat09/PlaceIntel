@@ -7,17 +7,20 @@ export function StudentCompanyDetails() {
   const { id } = useParams<{ id: string }>();
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchCompany = async () => {
       try {
         setLoading(true);
+        setError(null);
         if (id) {
           const data = await companyService.getCompanyById(id);
           setCompany(data);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error("Failed to load company details", err);
+        setError(err?.message || "Company not found");
       } finally {
         setLoading(false);
       }
@@ -25,13 +28,40 @@ export function StudentCompanyDetails() {
     fetchCompany();
   }, [id]);
 
-  if (loading || !company) {
+  if (loading) {
     return (
       <div className="flex w-full min-h-[60vh] items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     );
   }
+
+  if (error || !company) {
+    return (
+      <div className="flex w-full min-h-[60vh] items-center justify-center flex-col gap-4">
+        <span className="material-symbols-outlined text-[48px] text-error">error</span>
+        <h2 className="font-headline-sm text-error">{error || 'Company not found'}</h2>
+        <Link to="/companies" className="text-primary hover:underline font-title-sm">
+          Back to Companies
+        </Link>
+      </div>
+    );
+  }
+
+  const formatPackage = (p: any) => {
+    if (p.minPackage != null && p.maxPackage != null) {
+      return `₹${p.minPackage} – ₹${p.maxPackage} LPA`;
+    }
+    if (p.minPackage != null) return `₹${p.minPackage} LPA+`;
+    if (p.maxPackage != null) return `Up to ₹${p.maxPackage} LPA`;
+    return 'Package not specified';
+  };
+
+  const formatDate = (val?: string | null) => {
+    if (!val) return null;
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? val : d.toISOString().split('T')[0];
+  };
 
   return (
     <div className="flex flex-col w-full">
@@ -73,13 +103,13 @@ export function StudentCompanyDetails() {
                 </p>
                 <div className="flex flex-wrap items-center gap-space-md mt-space-xxs text-secondary font-label-regular text-label-regular">
                   <span className="flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[16px] text-outline">corporate_fare</span>
-                    Global Engineering Division
+                    <span className="material-symbols-outlined text-[16px] text-outline">location_on</span>
+                    {company.location || 'Location not specified'}
                   </span>
                   <span className="text-outline-variant">•</span>
                   <span className="flex items-center gap-1 text-primary-container font-title-sm">
                     <span className="material-symbols-outlined text-[16px]">verified_user</span>
-                    Full Accreditation Granted
+                    Verified Recruiting Partner
                   </span>
                 </div>
               </div>
@@ -88,8 +118,10 @@ export function StudentCompanyDetails() {
             {/* Drive Action Box */}
             <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-space-xs flex-shrink-0">
               <div className="px-space-sm py-space-xs rounded-lg bg-surface-container-low text-right">
-                <span className="font-label-uppercase text-label-uppercase text-secondary block">Cohort Drive Pipeline</span>
-                <span className="font-title-sm text-title-sm text-primary-container">Selection Cycle 2025–26</span>
+                <span className="font-label-uppercase text-label-uppercase text-secondary block">Recorded Drives</span>
+                <span className="font-title-sm text-title-sm text-primary-container">
+                  {company.placements?.length || 0} Placement Drive{(company.placements?.length || 0) === 1 ? '' : 's'}
+                </span>
               </div>
               <Link to="/placements" className="inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-primary-container text-on-primary font-title-sm text-title-sm shadow hover:bg-primary transition-all group">
                 <span>View Active Openings</span>
@@ -112,12 +144,12 @@ export function StudentCompanyDetails() {
                   <div>
                     <h4 className="font-title-md text-primary">{placement.position || placement.role}</h4>
                     <p className="font-body-sm text-secondary">
-                      Package: {placement.minPackage || '?'} - {placement.maxPackage || '?'} LPA | CGPA Cutoff: {placement.cgpaCutoff}
+                      {formatPackage(placement)} | CGPA Cutoff: {placement.cgpaCutoff}
                     </p>
                   </div>
                   <div className="text-left md:text-right">
-                    <p className="font-body-sm text-on-surface">Drive Date: {placement.driveDate || 'TBD'}</p>
-                    <p className="font-label-regular text-error">Deadline: {placement.deadline}</p>
+                    <p className="font-body-sm text-on-surface">Drive Date: {formatDate(placement.driveDate) || 'TBD'}</p>
+                    <p className="font-label-regular text-error">Deadline: {formatDate(placement.deadline) || 'TBD'}</p>
                   </div>
                 </Link>
               ))

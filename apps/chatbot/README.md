@@ -1,26 +1,20 @@
 # Chatbot service
 
-PlaceIntel’s chatbot is a FastAPI service intended to answer placement questions using retrieved notice content.
+The active chatbot is the RAG service in [`../../chatbot`](../../chatbot). Docker Compose builds that service so chat requests use placement retrieval, Gemini, and PostgreSQL/pgvector.
 
-## Current status
-
-The service currently exposes `GET /health` and a placeholder `POST /chat`. Retrieval, embeddings, source metadata, and grounded generation are planned.
+`apps/chatbot` contains an older placeholder service and is not used by Docker Compose.
 
 ## Run locally
 
+From the repository root:
 ```bash
+cd chatbot
 python -m venv .venv
-.venv\\Scripts\\activate
+.venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --app-dir .
+uvicorn app.main:app --reload --port 8000
 ```
 
-The service listens on port `8000` by default.
+Configure `GEMINI_API_KEY` and `DATABASE_URL` in `chatbot/.env`. For local development, start PostgreSQL with `docker compose up -d postgres`; the chatbot's local database URL should use `127.0.0.1:5433`. Apply Prisma migrations and seed data before asking placement questions. Ingest placement notices through `POST /ingestion/placements/{placement_id}/notice` to provide source documents for retrieval.
 
-## Response expectations
-
-Every useful answer should include the answer and source notice/chunk metadata. When the evidence is missing, return a clear no-evidence response instead of guessing.
-
-## Design
-
-The planned flow is upload → text extraction → chunking → embeddings → filtered retrieval → grounded model response. See [chatbot-rag.md](../../docs/chatbot-rag.md).
+To run the full stack in Docker, configure the root `.env` and `chatbot/.env`, then run `docker compose up --build`. The compose configuration routes the chatbot to the `postgres` service inside Docker.

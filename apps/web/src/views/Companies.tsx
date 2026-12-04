@@ -9,6 +9,9 @@ export default function Companies() {
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [deleteModalCompany, setDeleteModalCompany] = useState<Company | null>(null);
+  const [detailModalCompany, setDetailModalCompany] = useState<Company | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sectorFilter, setSectorFilter] = useState('all');
   
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanyIndustry, setNewCompanyIndustry] = useState('');
@@ -100,6 +103,44 @@ export default function Companies() {
     }
   };
 
+  const sectors = Array.from(new Set(companies.map((c) => c.sector).filter(Boolean))).sort();
+
+  const filteredCompanies = companies.filter((c) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      !q ||
+      c.name.toLowerCase().includes(q) ||
+      (c.sector || '').toLowerCase().includes(q) ||
+      (c.location || '').toLowerCase().includes(q);
+    const matchesSector = sectorFilter === 'all' || c.sector === sectorFilter;
+    return matchesSearch && matchesSector;
+  });
+
+  const handleDownloadDirectory = () => {
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? '');
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+    const headers = ['Name', 'Sector', 'Location', 'Size', 'Founded Year', 'Website', 'Description'];
+    const rows = filteredCompanies.map((c) => [
+      escapeCsv(c.name),
+      escapeCsv(c.sector),
+      escapeCsv(c.location || ''),
+      escapeCsv(c.size || ''),
+      escapeCsv(c.foundedYear || ''),
+      escapeCsv(c.website || ''),
+      escapeCsv(c.description || ''),
+    ].join(','));
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'placeintel-companies-directory.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex flex-col w-full">
       {/* Header & Breadcrumb Context */}
@@ -118,7 +159,12 @@ export default function Companies() {
         
         {/* Page Primary Actions */}
         <div className="flex items-center gap-3 self-start md:self-auto">
-          <button className="group flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest text-on-surface hover:bg-secondary-fixed transition-colors shadow-sm" type="button">
+          <button
+            onClick={handleDownloadDirectory}
+            disabled={filteredCompanies.length === 0}
+            className="group flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-lowest text-on-surface hover:bg-secondary-fixed transition-colors shadow-sm disabled:opacity-50"
+            type="button"
+          >
             <span className="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary">download</span>
             <span className="font-title-sm text-title-sm">Download Directory</span>
           </button>
@@ -127,6 +173,7 @@ export default function Companies() {
             type="button"
             onClick={() => {
               resetForm();
+              setFormError(null);
               setIsAddModalOpen(true);
             }}
           >
@@ -134,6 +181,30 @@ export default function Companies() {
             <span className="font-title-sm text-title-sm font-semibold">Add Company</span>
           </button>
         </div>
+      </div>
+
+      {/* Search & Sector Filter */}
+      <div className="bg-surface-container-lowest rounded-xl p-4 mb-space-md shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div className="relative flex-1 max-w-md">
+          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search company, sector, or location..."
+            className="w-full h-10 pl-9 pr-4 bg-surface-container-low rounded-lg font-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container/20"
+          />
+        </div>
+        <select
+          value={sectorFilter}
+          onChange={(e) => setSectorFilter(e.target.value)}
+          className="h-10 px-3 bg-surface-container-low rounded-lg font-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container/20"
+        >
+          <option value="all">All Sectors</option>
+          {sectors.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
       </div>
 
       {loading ? (
@@ -154,18 +225,22 @@ export default function Companies() {
                 </tr>
               </thead>
               <tbody className="divide-y-0" id="companiesTableBody">
-                {companies.map(company => (
+                {filteredCompanies.map(company => (
                   <tr key={company.id} className="hover:bg-surface-container-low/60 transition-colors group">
                     <td className="py-4 px-6 align-middle">
-                      <div className="flex items-center gap-3.5">
+                      <button
+                        type="button"
+                        onClick={() => setDetailModalCompany(company)}
+                        className="flex items-center gap-3.5 text-left"
+                      >
                         <div className="w-11 h-11 rounded-lg bg-primary-container text-on-primary font-bold flex items-center justify-center text-sm shadow-sm flex-shrink-0">
                           {company.name.substring(0, 2).toUpperCase()}
                         </div>
                         <div className="flex flex-col min-w-0">
-                          <span className="font-title-sm text-title-sm text-primary font-semibold truncate">{company.name}</span>
+                          <span className="font-title-sm text-title-sm text-primary font-semibold truncate group-hover:underline">{company.name}</span>
                           <span className="font-body-sm text-body-sm text-on-surface-variant truncate">{company.sector}</span>
                         </div>
-                      </div>
+                      </button>
                     </td>
                     <td className="py-4 px-4 align-middle">
                       <span className="inline-flex items-center text-body-sm">
@@ -174,19 +249,24 @@ export default function Companies() {
                     </td>
                     <td className="py-4 px-6 align-middle text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button className="p-1.5 rounded-md text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" onClick={() => handleEditOpen(company)} title="Edit listing" type="button">
+                        <button className="p-1.5 rounded-md text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" onClick={() => setDetailModalCompany(company)} title="View details" type="button">
+                          <span className="material-symbols-outlined text-[18px]">visibility</span>
+                        </button>
+                        <button className="p-1.5 rounded-md text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" onClick={() => { setFormError(null); handleEditOpen(company); }} title="Edit listing" type="button">
                           <span className="material-symbols-outlined text-[18px]">edit</span>
                         </button>
-                        <button className="p-1.5 rounded-md text-on-surface-variant hover:text-error hover:bg-error-container/40 transition-colors" onClick={() => setDeleteModalCompany(company)} title="Delete listing" type="button">
+                        <button className="p-1.5 rounded-md text-on-surface-variant hover:text-error hover:bg-error-container/40 transition-colors" onClick={() => { setFormError(null); setDeleteModalCompany(company); }} title="Delete listing" type="button">
                           <span className="material-symbols-outlined text-[18px]">delete</span>
                         </button>
                       </div>
                     </td>
                   </tr>
                 ))}
-                {companies.length === 0 && (
+                {filteredCompanies.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="py-12 text-center text-secondary">No companies found. Add one to begin.</td>
+                    <td colSpan={3} className="py-12 text-center text-secondary">
+                      {companies.length === 0 ? 'No companies found. Add one to begin.' : 'No companies match your search or filter.'}
+                    </td>
                   </tr>
                 )}
               </tbody>
@@ -349,6 +429,73 @@ export default function Companies() {
           </div>
         </div>
       </div>
+      {/* MODAL 3: Company Details Modal */}
+      {detailModalCompany && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 backdrop-blur-sm p-4">
+          <div className="bg-surface-container-lowest rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col">
+            <div className="p-6 bg-surface-container-low flex items-center justify-between border-b border-surface-container-high">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-lg bg-primary-container text-on-primary font-bold flex items-center justify-center text-sm">
+                  {detailModalCompany.name.substring(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <h2 className="font-headline-sm text-primary font-bold">{detailModalCompany.name}</h2>
+                  <span className="font-body-sm text-on-surface-variant">{detailModalCompany.sector}</span>
+                </div>
+              </div>
+              <button onClick={() => setDetailModalCompany(null)} className="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high" type="button">
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+            <div className="p-6 flex flex-col gap-4 font-body-sm">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <span className="font-label-uppercase text-label-uppercase text-on-surface-variant uppercase">Location</span>
+                  <div className="font-title-sm text-primary mt-0.5">{detailModalCompany.location || 'Not specified'}</div>
+                </div>
+                <div>
+                  <span className="font-label-uppercase text-label-uppercase text-on-surface-variant uppercase">Company Size</span>
+                  <div className="font-title-sm text-primary mt-0.5">{detailModalCompany.size || 'Not specified'}</div>
+                </div>
+                <div>
+                  <span className="font-label-uppercase text-label-uppercase text-on-surface-variant uppercase">Founded Year</span>
+                  <div className="font-title-sm text-primary mt-0.5">{detailModalCompany.foundedYear || 'Not specified'}</div>
+                </div>
+                <div>
+                  <span className="font-label-uppercase text-label-uppercase text-on-surface-variant uppercase">Website</span>
+                  <div className="font-title-sm text-primary mt-0.5 truncate">
+                    {detailModalCompany.website ? (
+                      <a href={detailModalCompany.website} target="_blank" rel="noreferrer" className="underline hover:opacity-80">
+                        {detailModalCompany.website}
+                      </a>
+                    ) : 'Not specified'}
+                  </div>
+                </div>
+              </div>
+              <div>
+                <span className="font-label-uppercase text-label-uppercase text-on-surface-variant uppercase">Overview</span>
+                <p className="text-on-surface mt-1 leading-relaxed">
+                  {detailModalCompany.description || 'No description provided.'}
+                </p>
+              </div>
+            </div>
+            <div className="p-4 bg-surface-container-low border-t border-surface-container-high flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const comp = detailModalCompany;
+                  setDetailModalCompany(null);
+                  setFormError(null);
+                  handleEditOpen(comp);
+                }}
+                className="px-4 py-2 rounded-lg bg-primary-container text-on-primary font-title-sm hover:bg-primary"
+              >
+                Edit Company
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

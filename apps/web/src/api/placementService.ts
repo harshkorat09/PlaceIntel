@@ -1,6 +1,8 @@
 import { apiClient } from './client';
 import type { Placement } from './types';
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/api\/?$/, '');
+
 // Shape that the real Express API returns
 interface ApiPlacement {
   id: number;
@@ -43,7 +45,10 @@ function mapPlacement(p: ApiPlacement): Placement {
     eligibleBranches: p.branches?.map(b => b.branch.name) ?? [],
     requiredSkills: p.skills?.map(s => s.skill.name) ?? [],
     status: p.status ?? 'Upcoming',
-    attachmentUrl: p.attachments && p.attachments.length > 0 ? `http://localhost:4000${p.attachments[0].filePath}` : undefined,
+    attachmentUrl:
+      p.attachments && p.attachments.length > 0
+        ? `${API_ORIGIN}${p.attachments[p.attachments.length - 1].filePath}`
+        : undefined,
   };
 }
 
@@ -105,6 +110,12 @@ export const placementService = {
     return { placement };
   },
 
+  async uploadNotice(id: string, pdfFile: File): Promise<any> {
+    const formData = new FormData();
+    formData.append('file', pdfFile, pdfFile.name);
+    return apiClient.postFormData(`/placements/${id}/notice`, formData);
+  },
+
   async updatePlacement(
     id: string,
     data: {
@@ -112,15 +123,19 @@ export const placementService = {
       minPackage?: number | null;
       maxPackage?: number | null;
       deadline?: string;
-      driveDate?: string;
+      driveDate?: string | null;
       cgpaCutoff?: number;
       description?: string;
       branchIds?: number[];
       skillIds?: number[];
       status?: string;
-    }
+    },
+    pdfFile?: File | null,
   ): Promise<Placement> {
     const res = await apiClient.put(`/placements/${id}`, data);
+    if (pdfFile) {
+      await this.uploadNotice(id, pdfFile);
+    }
     return mapPlacement(res as ApiPlacement);
   },
 

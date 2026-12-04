@@ -18,9 +18,20 @@ def test_chat_rejects_empty_question() -> None:
 
 
 def test_chat_returns_answer_and_sources(monkeypatch) -> None:
-    def fake_retrieve_chunks(
-        query: str,
-        top_k: int = 5,
+    from app.generation.question_resolver import ResolvedQueryContext
+
+    def fake_resolve_question(question: str, history: list[dict]):
+        return ResolvedQueryContext(
+            is_placement_related=True,
+            resolved_query=question,
+            active_company="TCS",
+        )
+
+    def fake_retrieve_hybrid(
+        question: str,
+        top_k_pdf: int = 5,
+        company_filter: str | None = None,
+        student_profile: dict | None = None,
     ) -> list[dict]:
         return [
             {
@@ -35,6 +46,7 @@ def test_chat_returns_answer_and_sources(monkeypatch) -> None:
     def fake_generate_answer(
         question: str,
         retrieved_chunks: list[dict],
+        student_profile: dict | None = None,
     ):
         from app.generation.answer_generator import GenerationResult
 
@@ -44,8 +56,13 @@ def test_chat_returns_answer_and_sources(monkeypatch) -> None:
         )
 
     monkeypatch.setattr(
-        "app.api.chat.retrieve_chunks",
-        fake_retrieve_chunks,
+        "app.api.chat.resolve_question",
+        fake_resolve_question,
+    )
+
+    monkeypatch.setattr(
+        "app.api.chat.retrieve_hybrid",
+        fake_retrieve_hybrid,
     )
 
     monkeypatch.setattr(
@@ -76,15 +93,28 @@ def test_chat_returns_answer_and_sources(monkeypatch) -> None:
     ]
 
 def test_chat_returns_no_evidence_response(monkeypatch) -> None:
-    def fake_retrieve_chunks(
-        query: str,
-        top_k: int = 5,
+    from app.generation.question_resolver import ResolvedQueryContext
+
+    monkeypatch.setattr(
+        "app.api.chat.resolve_question",
+        lambda question, history: ResolvedQueryContext(
+            is_placement_related=True,
+            resolved_query=question,
+            active_company="Google",
+        ),
+    )
+
+    def fake_retrieve_hybrid(
+        question: str,
+        top_k_pdf: int = 5,
+        company_filter: str | None = None,
+        student_profile: dict | None = None,
     ) -> list[dict]:
         return []
 
     monkeypatch.setattr(
-        "app.api.chat.retrieve_chunks",
-        fake_retrieve_chunks,
+        "app.api.chat.retrieve_hybrid",
+        fake_retrieve_hybrid,
     )
 
     response = client.post(

@@ -34,13 +34,14 @@ export const getProfile = asyncHandler(async (req: AuthRequest, res: Response) =
 
 export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user!.userId;
-  const { cgpa, branchId, phone, skills } = req.body;
+  const { name, cgpa, branchId, phone, skills } = req.body;
 
   // Start a transaction if skills are being updated
   const updatedUser = await prisma.$transaction(async (tx) => {
     const user = await tx.user.update({
       where: { id: userId },
       data: {
+        name,
         cgpa,
         branchId,
         phone,
