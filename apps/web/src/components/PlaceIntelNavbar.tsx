@@ -61,8 +61,8 @@ export function PlaceIntelNavbar({
           ========================================= */}
           <div className="flex items-center justify-start gap-3 shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-[#07203F] flex items-center justify-center shrink-0 shadow-sm">
-                <span className="material-symbols-outlined text-white text-[20px]">hub</span>
+              <div className="w-9 h-9 rounded-lg bg-[#07203F] flex items-center justify-center shrink-0 shadow-sm text-[#F5F3E1] font-bold text-sm tracking-tight">
+                PI
               </div>
               <span className="font-title-md text-title-md text-[#031024] tracking-tight hidden sm:block font-bold">PlaceIntel</span>
             </div>

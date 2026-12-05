@@ -79,8 +79,8 @@ export default function Auth() {
                   {/* Top Header & Identity */}
                   <div className="relative z-10 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-surface-container-lowest flex items-center justify-center text-primary-container shadow-sm">
-                        <span className="material-symbols-outlined text-title-md" style={{ fontVariationSettings: '"FILL" 1' }}>insights</span>
+                      <div className="w-10 h-10 rounded-lg bg-[#F5F3E1] flex items-center justify-center text-[#07203F] font-bold text-sm tracking-tight shadow-sm">
+                        PI
                       </div>
                       <div className="flex flex-col">
                         <span className="font-title-md text-title-md tracking-tight text-surface-container-lowest">PlaceIntel</span>

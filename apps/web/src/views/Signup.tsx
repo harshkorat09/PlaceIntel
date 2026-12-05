@@ -128,8 +128,8 @@ export default function Signup() {
 
           {/* Top Brand */}
           <div className="relative z-10 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-white flex items-center justify-center">
-              <span className="material-symbols-outlined text-[22px]">hub</span>
+            <div className="w-10 h-10 rounded-xl bg-[#F5F3E1] text-[#07203F] flex items-center justify-center font-bold text-sm tracking-tight shadow-sm">
+              PI
             </div>
             <div>
               <span className="font-title-md text-lg text-white font-bold tracking-tight block leading-none">

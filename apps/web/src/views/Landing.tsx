@@ -502,7 +502,8 @@ export default function Landing() {
               {/* Brand column */}
               <div className="md:col-span-5 space-y-4">
                 <a className="flex items-center space-x-2" href="#">
-                  <span className="font-mono text-brand-primary text-xl font-bold">{"}"}&nbsp;PlaceIntel</span>
+                  <div className="w-8 h-8 rounded-lg bg-brand-primary flex items-center justify-center text-brand-secondary font-bold text-sm">PI</div>
+                  <span className="font-mono text-brand-primary text-xl font-bold">PlaceIntel</span>
                 </a>
                 <p className="text-sm text-brand-tertiary max-w-sm leading-relaxed">
                   The authoritative placement intelligence platform for leading engineering institutes, universities, and prospective recruitment partners.
